@@ -1,363 +1,250 @@
-
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API = import.meta.env.VITE_API_URL;
 
 function App() {
-    const [books, setBooks] = useState([]);
-    const [search, setSearch] = useState("");
-    const [editingId, setEditingId] = useState(null);
-    const [loading, setLoading] = useState(true);
+  const [books, setBooks] = useState([]);
+  const [search, setSearch] = useState("");
+  const [editingId, setEditingId] = useState(null);
 
-    const [form, setForm] = useState({
-        title: "",
-        author: "",
-        category: "",
-        quantity: 1
+  const [form, setForm] = useState({
+    title: "",
+    author: "",
+    category: "",
+    quantity: 1
+  });
+
+  async function fetchBooks() {
+    try {
+      const response = await fetch(`${API}/api/books`);
+
+      if (!response.ok) throw new Error("Unable to load books");
+
+      const data = await response.json();
+      setBooks(data);
+    } catch (error) {
+      alert(error.message);
+    }
+  }
+
+  useEffect(() => {
+    fetchBooks();
+  }, []);
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+
+    setForm({
+      ...form,
+      [name]: name === "quantity" ? Number(value) : value
     });
+  }
 
-    // FETCH BOOKS
-    const fetchBooks = async () => {
-        try {
-            setLoading(true);
+  async function handleSubmit(event) {
+    event.preventDefault();
 
-            const response = await fetch(
-                `${API_URL}/api/books`
-            );
+    const url = editingId
+      ? `${API}/api/books/${editingId}`
+      : `${API}/api/books`;
 
-            if (!response.ok) {
-                throw new Error("Unable to fetch books");
-            }
+    try {
+      const response = await fetch(url, {
+        method: editingId ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(form)
+      });
 
-            const data = await response.json();
+      const data = await response.json();
 
-            setBooks(data);
+      if (!response.ok) throw new Error(data.message);
 
-        } catch (error) {
-            alert(error.message);
-        } finally {
-            setLoading(false);
-        }
-    };
+      resetForm();
+      fetchBooks();
+    } catch (error) {
+      alert(error.message);
+    }
+  }
 
-    useEffect(() => {
-        fetchBooks();
-    }, []);
+  function handleEdit(book) {
+    setEditingId(book.id);
 
-    // HANDLE INPUT
-    const handleChange = (e) => {
-        const { name, value } = e.target;
+    setForm({
+      title: book.title,
+      author: book.author,
+      category: book.category,
+      quantity: book.quantity
+    });
+  }
 
-        setForm({
-            ...form,
-            [name]:
-                name === "quantity"
-                    ? Number(value)
-                    : value
-        });
-    };
+  async function handleDelete(id) {
+    if (!window.confirm("Are you sure you want to delete this book?")) {
+      return;
+    }
 
-    // ADD OR UPDATE
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+    try {
+      const response = await fetch(`${API}/api/books/${id}`, {
+        method: "DELETE"
+      });
 
-        const method = editingId ? "PUT" : "POST";
+      const data = await response.json();
 
-        const url = editingId
-            ? `${API_URL}/api/books/${editingId}`
-            : `${API_URL}/api/books`;
+      if (!response.ok) throw new Error(data.message);
 
-        try {
-            const response = await fetch(url, {
-                method,
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(form)
-            });
+      fetchBooks();
+    } catch (error) {
+      alert(error.message);
+    }
+  }
 
-            const data = await response.json();
+  function resetForm() {
+    setEditingId(null);
+    setForm({
+      title: "",
+      author: "",
+      category: "",
+      quantity: 1
+    });
+  }
 
-            if (!response.ok) {
-                throw new Error(data.message);
-            }
+  const filteredBooks = books.filter((book) =>
+    `${book.title} ${book.author} ${book.category}`
+      .toLowerCase()
+      .includes(search.toLowerCase())
+  );
 
-            alert(data.message);
+  const totalCopies = books.reduce(
+    (total, book) => total + book.quantity,
+    0
+  );
 
-            resetForm();
+  return (
+    <div className="container">
+      <header>
+        <h1>Library Management System</h1>
+        <p>Manage your library books easily.</p>
+      </header>
 
-            fetchBooks();
+      <section className="stats">
+        <div className="stat-card">
+          <h3>Total Book Titles</h3>
+          <h2>{books.length}</h2>
+        </div>
 
-        } catch (error) {
-            alert(error.message);
-        }
-    };
+        <div className="stat-card">
+          <h3>Total Copies</h3>
+          <h2>{totalCopies}</h2>
+        </div>
+      </section>
 
-    // RESET FORM
-    const resetForm = () => {
-        setForm({
-            title: "",
-            author: "",
-            category: "",
-            quantity: 1
-        });
+      <section className="form-section">
+        <h2>{editingId ? "Update Book" : "Add New Book"}</h2>
 
-        setEditingId(null);
-    };
+        <form onSubmit={handleSubmit}>
+          <input
+            name="title"
+            placeholder="Book title"
+            value={form.title}
+            onChange={handleChange}
+            required
+          />
 
-    // EDIT BOOK
-    const handleEdit = (book) => {
-        setEditingId(book.id);
+          <input
+            name="author"
+            placeholder="Author name"
+            value={form.author}
+            onChange={handleChange}
+            required
+          />
 
-        setForm({
-            title: book.title,
-            author: book.author,
-            category: book.category,
-            quantity: book.quantity
-        });
+          <input
+            name="category"
+            placeholder="Category"
+            value={form.category}
+            onChange={handleChange}
+            required
+          />
 
-        window.scrollTo({
-            top: 0,
-            behavior: "smooth"
-        });
-    };
+          <input
+            name="quantity"
+            type="number"
+            min="0"
+            placeholder="Quantity"
+            value={form.quantity}
+            onChange={handleChange}
+            required
+          />
 
-    // DELETE BOOK
-    const handleDelete = async (id) => {
-        const confirmDelete = window.confirm(
-            "Are you sure you want to delete this book?"
-        );
+          <button type="submit">
+            {editingId ? "Update Book" : "Add Book"}
+          </button>
 
-        if (!confirmDelete) return;
+          {editingId && (
+            <button type="button" onClick={resetForm}>
+              Cancel
+            </button>
+          )}
+        </form>
+      </section>
 
-        try {
-            const response = await fetch(
-                `${API_URL}/api/books/${id}`,
-                {
-                    method: "DELETE"
-                }
-            );
+      <section className="table-section">
+        <h2>All Books</h2>
 
-            const data = await response.json();
+        <input
+          placeholder="Search books..."
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
 
-            if (!response.ok) {
-                throw new Error(data.message);
-            }
+        <div className="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Title</th>
+                <th>Author</th>
+                <th>Category</th>
+                <th>Quantity</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
 
-            alert(data.message);
-
-            if (editingId === id) {
-                resetForm();
-            }
-
-            fetchBooks();
-
-        } catch (error) {
-            alert(error.message);
-        }
-    };
-
-    // SEARCH
-    const filteredBooks = books.filter((book) =>
-        `${book.title} ${book.author} ${book.category}`
-            .toLowerCase()
-            .includes(search.toLowerCase())
-    );
-
-    // TOTAL COPIES
-    const totalQuantity = books.reduce(
-        (total, book) => total + book.quantity,
-        0
-    );
-
-    return (
-        <div className="container">
-
-            <header className="header">
-                <div>
-                    <h1>Library Management System</h1>
-                    <p>Manage your library books easily.</p>
-                </div>
-            </header>
-
-            {/* DASHBOARD */}
-            <section className="stats">
-
-                <div className="stat-card">
-                    <h3>Total Book Titles</h3>
-                    <h2>{books.length}</h2>
-                </div>
-
-                <div className="stat-card">
-                    <h3>Total Copies</h3>
-                    <h2>{totalQuantity}</h2>
-                </div>
-
-            </section>
-
-            {/* FORM */}
-            <section className="form-section">
-
-                <h2>
-                    {editingId
-                        ? "Update Book"
-                        : "Add New Book"}
-                </h2>
-
-                <form onSubmit={handleSubmit}>
-
-                    <input
-                        type="text"
-                        name="title"
-                        placeholder="Book Title"
-                        value={form.title}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <input
-                        type="text"
-                        name="author"
-                        placeholder="Author Name"
-                        value={form.author}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <input
-                        type="text"
-                        name="category"
-                        placeholder="Category"
-                        value={form.category}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <input
-                        type="number"
-                        name="quantity"
-                        placeholder="Quantity"
-                        min="0"
-                        value={form.quantity}
-                        onChange={handleChange}
-                        required
-                    />
-
-                    <button type="submit">
-                        {editingId
-                            ? "Update Book"
-                            : "Add Book"}
+            <tbody>
+              {filteredBooks.map((book) => (
+                <tr key={book.id}>
+                  <td>{book.id}</td>
+                  <td>{book.title}</td>
+                  <td>{book.author}</td>
+                  <td>{book.category}</td>
+                  <td>{book.quantity}</td>
+                  <td>
+                    <button onClick={() => handleEdit(book)}>
+                      Edit
                     </button>
 
-                    {editingId && (
-                        <button
-                            type="button"
-                            className="cancel"
-                            onClick={resetForm}
-                        >
-                            Cancel
-                        </button>
-                    )}
+                    <button
+                      className="delete"
+                      onClick={() => handleDelete(book.id)}
+                    >
+                      Delete
+                    </button>
+                  </td>
+                </tr>
+              ))}
 
-                </form>
-
-            </section>
-
-            {/* BOOK LIST */}
-            <section className="books-section">
-
-                <h2>All Books</h2>
-
-                <input
-                    className="search"
-                    type="text"
-                    placeholder="Search title, author or category..."
-                    value={search}
-                    onChange={(e) =>
-                        setSearch(e.target.value)
-                    }
-                />
-
-                <div className="table-wrapper">
-
-                    <table>
-
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>Title</th>
-                                <th>Author</th>
-                                <th>Category</th>
-                                <th>Quantity</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-
-                            {loading ? (
-                                <tr>
-                                    <td colSpan="6">
-                                        Loading books...
-                                    </td>
-                                </tr>
-                            ) : filteredBooks.length > 0 ? (
-
-                                filteredBooks.map((book) => (
-
-                                    <tr key={book.id}>
-
-                                        <td>{book.id}</td>
-                                        <td>{book.title}</td>
-                                        <td>{book.author}</td>
-                                        <td>{book.category}</td>
-                                        <td>{book.quantity}</td>
-
-                                        <td>
-                                            <button
-                                                className="edit"
-                                                onClick={() =>
-                                                    handleEdit(book)
-                                                }
-                                            >
-                                                Edit
-                                            </button>
-
-                                            <button
-                                                className="delete"
-                                                onClick={() =>
-                                                    handleDelete(book.id)
-                                                }
-                                            >
-                                                Delete
-                                            </button>
-                                        </td>
-
-                                    </tr>
-
-                                ))
-
-                            ) : (
-
-                                <tr>
-                                    <td colSpan="6">
-                                        No books found.
-                                    </td>
-                                </tr>
-
-                            )}
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-            </section>
-
+              {filteredBooks.length === 0 && (
+                <tr>
+                  <td colSpan="6">No books found.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
-    );
+      </section>
+    </div>
+  );
 }
 
 export default App;

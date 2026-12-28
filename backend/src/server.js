@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -8,219 +7,144 @@ dotenv.config();
 
 const app = express();
 
-app.use(express.json());
-
 app.use(cors({
-    origin: process.env.FRONTEND_URL
+  origin: process.env.FRONTEND_URL
 }));
 
-// HOME API
+app.use(express.json());
+
+// Test API
 app.get("/", (req, res) => {
-    res.send("Library Management API is running");
+  res.send("Library Management API is running");
 });
 
-// TEST DATABASE CONNECTION
+// Test database connection
 app.get("/api/health", async (req, res) => {
-    try {
-        const [rows] = await pool.query("SELECT 1 AS connected");
+  try {
+    const [rows] = await pool.query("SELECT 1 AS connected");
 
-        res.json({
-            message: "Database connected successfully",
-            database: rows[0]
-        });
-    } catch (error) {
-        console.error(error);
-
-        res.status(500).json({
-            message: "Database connection failed"
-        });
-    }
+    res.json({
+      message: "Database connected successfully",
+      database: rows
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Database connection failed" });
+  }
 });
 
-// GET ALL BOOKS
+// Get all books
 app.get("/api/books", async (req, res) => {
-    try {
-        const [rows] = await pool.query(
-            "SELECT * FROM books ORDER BY id DESC"
-        );
+  try {
+    const [books] = await pool.query(
+      "SELECT * FROM books ORDER BY id DESC"
+    );
 
-        res.status(200).json(rows);
-
-    } catch (error) {
-        console.error(error);
-
-        res.status(500).json({
-            message: "Failed to fetch books"
-        });
-    }
+    res.json(books);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Unable to fetch books" });
+  }
 });
 
-// GET SINGLE BOOK
-app.get("/api/books/:id", async (req, res) => {
-    try {
-        const { id } = req.params;
-
-        const [rows] = await pool.execute(
-            "SELECT * FROM books WHERE id = ?",
-            [id]
-        );
-
-        if (rows.length === 0) {
-            return res.status(404).json({
-                message: "Book not found"
-            });
-        }
-
-        res.json(rows[0]);
-
-    } catch (error) {
-        console.error(error);
-
-        res.status(500).json({
-            message: "Failed to fetch book"
-        });
-    }
-});
-
-// ADD BOOK
+// Add a book
 app.post("/api/books", async (req, res) => {
-    try {
-        const { title, author, category, quantity } = req.body;
+  try {
+    const { title, author, category, quantity } = req.body;
 
-        if (
-            typeof title !== "string" || !title.trim() ||
-            typeof author !== "string" || !author.trim() ||
-            typeof category !== "string" || !category.trim() ||
-            !Number.isInteger(quantity) ||
-            quantity < 0
-        ) {
-            return res.status(400).json({
-                message: "Please enter valid book details"
-            });
-        }
-
-        const [result] = await pool.execute(
-            `INSERT INTO books
-            (title, author, category, quantity)
-            VALUES (?, ?, ?, ?)`,
-            [
-                title.trim(),
-                author.trim(),
-                category.trim(),
-                quantity
-            ]
-        );
-
-        const [rows] = await pool.execute(
-            "SELECT * FROM books WHERE id = ?",
-            [result.insertId]
-        );
-
-        res.status(201).json({
-            message: "Book added successfully",
-            book: rows[0]
-        });
-
-    } catch (error) {
-        console.error(error);
-
-        res.status(500).json({
-            message: "Failed to add book"
-        });
+    if (
+      typeof title !== "string" || !title.trim() ||
+      typeof author !== "string" || !author.trim() ||
+      typeof category !== "string" || !category.trim() ||
+      !Number.isInteger(quantity) || quantity < 0
+    ) {
+      return res.status(400).json({ message: "Invalid book details" });
     }
+
+    const [result] = await pool.execute(
+      `INSERT INTO books (title, author, category, quantity)
+       VALUES (?, ?, ?, ?)`,
+      [title.trim(), author.trim(), category.trim(), quantity]
+    );
+
+    const [books] = await pool.execute(
+      "SELECT * FROM books WHERE id = ?",
+      [result.insertId]
+    );
+
+    res.status(201).json(books[0]);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Unable to add book" });
+  }
 });
 
-// UPDATE BOOK
+// Update a book
 app.put("/api/books/:id", async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { title, author, category, quantity } = req.body;
+  try {
+    const { title, author, category, quantity } = req.body;
+    const id = Number(req.params.id);
 
-        if (
-            typeof title !== "string" || !title.trim() ||
-            typeof author !== "string" || !author.trim() ||
-            typeof category !== "string" || !category.trim() ||
-            !Number.isInteger(quantity) ||
-            quantity < 0
-        ) {
-            return res.status(400).json({
-                message: "Please enter valid book details"
-            });
-        }
-
-        const [result] = await pool.execute(
-            `UPDATE books
-             SET title = ?,
-                 author = ?,
-                 category = ?,
-                 quantity = ?
-             WHERE id = ?`,
-            [
-                title.trim(),
-                author.trim(),
-                category.trim(),
-                quantity,
-                id
-            ]
-        );
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: "Book not found"
-            });
-        }
-
-        const [rows] = await pool.execute(
-            "SELECT * FROM books WHERE id = ?",
-            [id]
-        );
-
-        res.json({
-            message: "Book updated successfully",
-            book: rows[0]
-        });
-
-    } catch (error) {
-        console.error(error);
-
-        res.status(500).json({
-            message: "Failed to update book"
-        });
+    if (
+      !Number.isInteger(id) || id <= 0 ||
+      typeof title !== "string" || !title.trim() ||
+      typeof author !== "string" || !author.trim() ||
+      typeof category !== "string" || !category.trim() ||
+      !Number.isInteger(quantity) || quantity < 0
+    ) {
+      return res.status(400).json({ message: "Invalid book details" });
     }
+
+    const [result] = await pool.execute(
+      `UPDATE books
+       SET title = ?, author = ?, category = ?, quantity = ?
+       WHERE id = ?`,
+      [title.trim(), author.trim(), category.trim(), quantity, id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Book not found" });
+    }
+
+    const [books] = await pool.execute(
+      "SELECT * FROM books WHERE id = ?",
+      [id]
+    );
+
+    res.json(books[0]);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Unable to update book" });
+  }
 });
 
-// DELETE BOOK
+// Delete a book
 app.delete("/api/books/:id", async (req, res) => {
-    try {
-        const { id } = req.params;
+  try {
+    const id = Number(req.params.id);
 
-        const [result] = await pool.execute(
-            "DELETE FROM books WHERE id = ?",
-            [id]
-        );
-
-        if (result.affectedRows === 0) {
-            return res.status(404).json({
-                message: "Book not found"
-            });
-        }
-
-        res.json({
-            message: "Book deleted successfully"
-        });
-
-    } catch (error) {
-        console.error(error);
-
-        res.status(500).json({
-            message: "Failed to delete book"
-        });
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: "Invalid book ID" });
     }
+
+    const [result] = await pool.execute(
+      "DELETE FROM books WHERE id = ?",
+      [id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Book not found" });
+    }
+
+    res.json({ message: "Book deleted successfully" });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: "Unable to delete book" });
+  }
 });
 
-// START SERVER
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+  console.log(`Server running on http://localhost:${PORT}`);
 });
