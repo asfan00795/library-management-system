@@ -1,7 +1,21 @@
+
 import mysql from "mysql2/promise";
 import dotenv from "dotenv";
 
 dotenv.config();
+
+const requiredVariables = [
+  "DB_HOST",
+  "DB_USER",
+  "DB_PASSWORD",
+  "DB_NAME"
+];
+
+for (const variable of requiredVariables) {
+  if (!process.env[variable]) {
+    throw new Error(`Missing environment variable: ${variable}`);
+  }
+}
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
@@ -20,4 +34,3 @@ const pool = mysql.createPool({
 });
 
 export default pool;
-

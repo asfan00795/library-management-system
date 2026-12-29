@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 
-const API = import.meta.env.VITE_API_URL;
+const API = "http://localhost:5001";
 
 function App() {
   const [books, setBooks] = useState([]);
